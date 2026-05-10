@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟 - Pomodoro Timer</title>
+<style>
+  :root {
+    --bg: #f0f2f5;
+    --card-bg: #ffffff;
+    --text: #1a1a2e;
+    --text-secondary: #6b7280;
+    --ring-bg: #e5e7eb;
+    --ring-work: #ef4444;
+    --ring-break: #10b981;
+    --btn-start: #ef4444;
+    --btn-start-hover: #dc2626;
+    --btn-reset: #e5e7eb;
+    --btn-reset-hover: #d1d5db;
+    --border: #e5e7eb;
+    --shadow: 0 4px 24px rgba(0,0,0,0.08);
+    --input-bg: #f9fafb;
+    --task-done: #9ca3af;
+    --danger: #ef4444;
+  }
+
+  [data-theme="dark"] {
+    --bg: #111827;
+    --card-bg: #1f2937;
+    --text: #f3f4f6;
+    --text-secondary: #9ca3af;
+    --ring-bg: #374151;
+    --border: #374151;
+    --shadow: 0 4px 24px rgba(0,0,0,0.3);
+    --btn-reset: #374151;
+    --btn-reset-hover: #4b5563;
+    --input-bg: #111827;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.3s, color 0.3s;
+    user-select: none;
+  }
+
+  .container {
+    width: 420px;
+    padding: 20px;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: var(--shadow);
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  .header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .icon-btn {
+    width: 36px; height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card-bg);
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s, border-color 0.2s;
+    color: var(--text);
+  }
+
+  .icon-btn:hover {
+    background: var(--btn-reset);
+    border-color: transparent;
+  }
+
+  /* Timer */
+  .timer-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  .ring-container {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin-bottom: 20px;
+  }
+
+  .ring-container svg {
+    transform: rotate(-90deg);
+    width: 260px;
+    height: 260px;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 8;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--ring-work);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.95s linear, stroke 0.3s;
+  }
+
+  .ring-progress.break {
+    stroke: var(--ring-break);
+  }
+
+  .timer-display {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .time {
+    font-size: 56px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+
+  .mode-label {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+  }
+
+  /* Buttons */
+  .controls {
+    display: flex;
+    gap: 12px;
+  }
+
+  .btn {
+    padding: 12px 28px;
+    border-radius: 12px;
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    letter-spacing: 0.3px;
+  }
+
+  .btn:active {
+    transform: scale(0.97);
+  }
+
+  .btn-start {
+    background: var(--btn-start);
+    color: white;
+  }
+
+  .btn-start:hover {
+    background: var(--btn-start-hover);
+  }
+
+  .btn-start.pause {
+    background: #f59e0b;
+  }
+
+  .btn-start.pause:hover {
+    background: #d97706;
+  }
+
+  .btn-reset {
+    background: var(--btn-reset);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-reset:hover {
+    background: var(--btn-reset-hover);
+  }
+
+  /* Stats */
+  .stats {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin-bottom: 24px;
+    padding: 16px;
+    background: var(--input-bg);
+    border-radius: 14px;
+  }
+
+  .stat {
+    text-align: center;
+  }
+
+  .stat-value {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* Tasks */
+  .tasks-section {
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+  }
+
+  .tasks-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .tasks-header h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .add-task-form {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .add-task-form input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: var(--input-bg);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .add-task-form input:focus {
+    border-color: var(--ring-work);
+  }
+
+  .add-task-form button {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 10px;
+    background: var(--ring-work);
+    color: white;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+    transition: background 0.2s;
+  }
+
+  .add-task-form button:hover {
+    background: var(--btn-start-hover);
+  }
+
+  .task-list {
+    list-style: none;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  .task-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    transition: background 0.2s;
+    cursor: pointer;
+  }
+
+  .task-item:hover {
+    background: var(--input-bg);
+  }
+
+  .task-checkbox {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .task-item.done .task-checkbox {
+    border-color: var(--ring-break);
+    background: var(--ring-break);
+  }
+
+  .task-item.done .task-checkbox::after {
+    content: '✓';
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .task-item.done .task-text {
+    text-decoration: line-through;
+    color: var(--task-done);
+  }
+
+  .task-text {
+    flex: 1;
+    font-size: 14px;
+  }
+
+  .task-delete {
+    width: 24px; height: 24px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-size: 16px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s, background 0.2s;
+  }
+
+  .task-item:hover .task-delete {
+    opacity: 1;
+  }
+
+  .task-delete:hover {
+    background: var(--btn-reset);
+    color: var(--danger);
+  }
+
+  /* Settings Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+
+  .modal-overlay.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .modal {
+    background: var(--card-bg);
+    border-radius: 20px;
+    padding: 28px;
+    width: 360px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  }
+
+  .modal h2 {
+    font-size: 18px;
+    margin-bottom: 20px;
+  }
+
+  .form-group {
+    margin-bottom: 16px;
+  }
+
+  .form-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .form-group input {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 16px;
+    background: var(--input-bg);
+    color: var(--text);
+    outline: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .form-group input:focus {
+    border-color: var(--ring-work);
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 20px;
+  }
+
+  .modal-actions button {
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .modal-save {
+    background: var(--ring-work);
+    color: white;
+    border-color: transparent !important;
+  }
+
+  .modal-save:hover { background: var(--btn-start-hover); }
+  .modal-cancel { background: transparent; color: var(--text); }
+  .modal-cancel:hover { background: var(--btn-reset); }
+
+  @media (max-width: 460px) {
+    .container { width: 100%; padding: 12px; }
+    .card { padding: 24px 20px; }
+    .ring-container { width: 220px; height: 220px; }
+    .ring-container svg { width: 220px; height: 220px; }
+    .time { font-size: 44px; }
+  }
+</style>
+</head>
+<body data-theme="light">
+
+<div class="container">
+  <div class="card">
+
+    <!-- Header -->
+    <div class="header">
+      <h1>🍅 番茄钟</h1>
+      <div class="header-actions">
+        <button class="icon-btn" id="themeToggle" title="切换主题">🌓</button>
+        <button class="icon-btn" id="settingsBtn" title="设置">⚙</button>
+      </div>
+    </div>
+
+    <!-- Timer -->
+    <div class="timer-section">
+      <div class="ring-container">
+        <svg viewBox="0 0 260 260">
+          <circle class="ring-bg" cx="130" cy="130" r="120"/>
+          <circle class="ring-progress" id="ring" cx="130" cy="130" r="120"
+                  stroke-dasharray="753.98" stroke-dashoffset="0"/>
+        </svg>
+        <div class="timer-display">
+          <span class="time" id="timerDisplay">25:00</span>
+          <span class="mode-label" id="modeLabel">工作时间</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-reset" id="resetBtn">重置</button>
+        <button class="btn btn-start" id="startBtn">开始</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-value" id="sessionCount">0</div>
+        <div class="stat-label">今日番茄</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="totalFocus">0min</div>
+        <div class="stat-label">今日专注</div>
+      </div>
+    </div>
+
+    <!-- Tasks -->
+    <div class="tasks-section">
+      <div class="tasks-header">
+        <h3>待办任务</h3>
+      </div>
+      <form class="add-task-form" id="addTaskForm">
+        <input type="text" id="taskInput" placeholder="添加新任务..." maxlength="120" autocomplete="off">
+        <button type="submit">添加</button>
+      </form>
+      <ul class="task-list" id="taskList"></ul>
+    </div>
+
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2>设置</h2>
+    <div class="form-group">
+      <label>工作时长（分钟）</label>
+      <input type="number" id="workDuration" min="1" max="120" value="25">
+    </div>
+    <div class="form-group">
+      <label>休息时长（分钟）</label>
+      <input type="number" id="breakDuration" min="1" max="60" value="5">
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" id="modalCancel">取消</button>
+      <button class="modal-save" id="modalSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ── DOM refs ──────────────────────────────
+  const timerDisplay = document.getElementById('timerDisplay');
+  const modeLabel = document.getElementById('modeLabel');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const ring = document.getElementById('ring');
+  const sessionCount = document.getElementById('sessionCount');
+  const totalFocus = document.getElementById('totalFocus');
+  const taskList = document.getElementById('taskList');
+  const taskInput = document.getElementById('taskInput');
+  const addTaskForm = document.getElementById('addTaskForm');
+  const settingsModal = document.getElementById('settingsModal');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const modalCancel = document.getElementById('modalCancel');
+  const modalSave = document.getElementById('modalSave');
+  const workDurationInp = document.getElementById('workDuration');
+  const breakDurationInp = document.getElementById('breakDuration');
+  const themeToggle = document.getElementById('themeToggle');
+
+  // ── State ──────────────────────────────────
+  const CIRCUMFERENCE = 2 * Math.PI * 120; // ~753.98
+
+  let settings = {
+    workMinutes: 25,
+    breakMinutes: 5,
+  };
+
+  let state = {
+    mode: 'work',        // 'work' | 'break'
+    status: 'idle',      // 'idle' | 'running' | 'paused'
+    remainingSeconds: 25 * 60,
+    totalSeconds: 25 * 60,
+    intervalId: null,
+  };
+
+  let tasks = [];         // { id, text, done }
+  let todayStats = {
+    date: '',
+    sessions: 0,
+    totalFocusSeconds: 0,
+  };
+
+  // ── Audio ──────────────────────────────────
+  let audioCtx = null;
+
+  function getAudioContext() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    return audioCtx;
+  }
+
+  function playBeep(freq = 800, duration = 200, type = 'sine') {
+    try {
+      const ctx = getAudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration / 1000);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + duration / 1000);
+    } catch (e) { /* audio not available */ }
+  }
+
+  function playAlarm() {
+    // Play a sequence of beeps
+    [0, 200, 400].forEach((delay, i) => {
+      setTimeout(() => playBeep(880, 200, 'sine'), delay);
+    });
+    setTimeout(() => playBeep(660, 400, 'triangle'), 600);
+  }
+
+  function showNotification(title, body) {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'granted') {
+      new Notification(title, { body, icon: '🍅' });
+    } else if (Notification.permission === 'default') {
+      Notification.requestPermission().then(p => {
+        if (p === 'granted') new Notification(title, { body, icon: '🍅' });
+      });
+    }
+  }
+
+  // ── Persistence ────────────────────────────
+  function saveAll() {
+    localStorage.setItem('pomodoro_settings', JSON.stringify(settings));
+    localStorage.setItem('pomodoro_tasks', JSON.stringify(tasks));
+    localStorage.setItem('pomodoro_stats', JSON.stringify(todayStats));
+  }
+
+  function loadAll() {
+    try {
+      const s = localStorage.getItem('pomodoro_settings');
+      if (s) settings = JSON.parse(s);
+      const t = localStorage.getItem('pomodoro_tasks');
+      if (t) tasks = JSON.parse(t);
+      const st = localStorage.getItem('pomodoro_stats');
+      if (st) {
+        todayStats = JSON.parse(st);
+        // Reset if different day
+        if (todayStats.date !== getToday()) {
+          todayStats = { date: getToday(), sessions: 0, totalFocusSeconds: 0 };
+        }
+      } else {
+        todayStats.date = getToday();
+      }
+    } catch (e) { /* ignore corrupted data */ }
+  }
+
+  function getToday() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  // ── UI Updates ─────────────────────────────
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function updateTimerDisplay() {
+    timerDisplay.textContent = formatTime(state.remainingSeconds);
+    document.title = `${formatTime(state.remainingSeconds)} - 番茄钟`;
+  }
+
+  function updateRing() {
+    const progress = state.remainingSeconds / state.totalSeconds;
+    const offset = CIRCUMFERENCE * (1 - progress);
+    ring.style.strokeDashoffset = offset;
+    ring.classList.toggle('break', state.mode === 'break');
+  }
+
+  function updateModeLabel() {
+    modeLabel.textContent = state.mode === 'work' ? '工作时间' : '休息时间';
+  }
+
+  function updateStartButton() {
+    if (state.status === 'running') {
+      startBtn.textContent = '暂停';
+      startBtn.classList.add('pause');
+    } else {
+      startBtn.textContent = state.status === 'paused' ? '继续' : '开始';
+      startBtn.classList.remove('pause');
+    }
+  }
+
+  function updateStats() {
+    sessionCount.textContent = todayStats.sessions;
+    const mins = Math.round(todayStats.totalFocusSeconds / 60);
+    totalFocus.textContent = mins + 'min';
+  }
+
+  function renderTasks() {
+    taskList.innerHTML = tasks.map(t => `
+      <li class="task-item ${t.done ? 'done' : ''}" data-id="${t.id}">
+        <div class="task-checkbox"></div>
+        <span class="task-text">${escapeHtml(t.text)}</span>
+        <button class="task-delete" data-action="delete">×</button>
+      </li>
+    `).join('');
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function syncSettingsToForm() {
+    workDurationInp.value = settings.workMinutes;
+    breakDurationInp.value = settings.breakMinutes;
+  }
+
+  function resetTimerToWork() {
+    state.mode = 'work';
+    state.status = 'idle';
+    state.remainingSeconds = settings.workMinutes * 60;
+    state.totalSeconds = settings.workMinutes * 60;
+    updateTimerDisplay();
+    updateRing();
+    updateModeLabel();
+    updateStartButton();
+    document.title = '番茄钟';
+  }
+
+  function refreshUI() {
+    updateTimerDisplay();
+    updateRing();
+    updateModeLabel();
+    updateStartButton();
+    updateStats();
+    renderTasks();
+    syncSettingsToForm();
+  }
+
+  // ── Timer Logic ────────────────────────────
+  function startTimer() {
+    if (state.intervalId) clearInterval(state.intervalId);
+
+    state.status = 'running';
+    state.intervalId = setInterval(() => {
+      state.remainingSeconds--;
+
+      // Drift correction: if we're behind, skip an extra tick
+      updateTimerDisplay();
+      updateRing();
+
+      if (state.remainingSeconds <= 0) {
+        timerComplete();
+      }
+    }, 1000);
+
+    updateStartButton();
+  }
+
+  function pauseTimer() {
+    if (state.intervalId) {
+      clearInterval(state.intervalId);
+      state.intervalId = null;
+    }
+    state.status = 'paused';
+    updateStartButton();
+  }
+
+  function resetTimer() {
+    if (state.intervalId) {
+      clearInterval(state.intervalId);
+      state.intervalId = null;
+    }
+    resetTimerToWork();
+  }
+
+  function timerComplete() {
+    if (state.intervalId) {
+      clearInterval(state.intervalId);
+      state.intervalId = null;
+    }
+
+    playAlarm();
+
+    if (state.mode === 'work') {
+      // Record completed session
+      todayStats.sessions++;
+      todayStats.totalFocusSeconds += settings.workMinutes * 60;
+      showNotification('工作时间结束！', `已完成 ${todayStats.sessions} 个番茄，休息一下吧 🎉`);
+
+      // Switch to break
+      state.mode = 'break';
+      state.remainingSeconds = settings.breakMinutes * 60;
+      state.totalSeconds = settings.breakMinutes * 60;
+      state.status = 'idle';
+    } else {
+      showNotification('休息时间结束！', '准备开始新的番茄吧 💪');
+
+      // Switch back to work
+      state.mode = 'work';
+      state.remainingSeconds = settings.workMinutes * 60;
+      state.totalSeconds = settings.workMinutes * 60;
+      state.status = 'idle';
+    }
+
+    refreshUI();
+    saveAll();
+  }
+
+  // ── Event Handlers ─────────────────────────
+  startBtn.addEventListener('click', () => {
+    // Initialize timer if idle
+    if (state.status === 'idle') {
+      state.totalSeconds = state.remainingSeconds;
+      startTimer();
+    } else if (state.status === 'running') {
+      pauseTimer();
+    } else if (state.status === 'paused') {
+      startTimer();
+    }
+  });
+
+  resetBtn.addEventListener('click', () => {
+    resetTimer();
+    saveAll();
+  });
+
+  // Task: toggle done
+  taskList.addEventListener('click', (e) => {
+    const item = e.target.closest('.task-item');
+    if (!item) return;
+
+    const id = item.dataset.id;
+    const actionBtn = e.target.closest('[data-action]');
+
+    if (actionBtn && actionBtn.dataset.action === 'delete') {
+      tasks = tasks.filter(t => t.id !== id);
+    } else {
+      const task = tasks.find(t => t.id === id);
+      if (task) task.done = !task.done;
+    }
+
+    renderTasks();
+    saveAll();
+  });
+
+  // Add task
+  addTaskForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = taskInput.value.trim();
+    if (!text) return;
+
+    tasks.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      text,
+      done: false,
+    });
+
+    taskInput.value = '';
+    renderTasks();
+    saveAll();
+  });
+
+  // Settings modal
+  settingsBtn.addEventListener('click', () => {
+    syncSettingsToForm();
+    settingsModal.classList.add('open');
+  });
+
+  modalCancel.addEventListener('click', () => {
+    settingsModal.classList.remove('open');
+  });
+
+  settingsModal.addEventListener('click', (e) => {
+    if (e.target === settingsModal) settingsModal.classList.remove('open');
+  });
+
+  modalSave.addEventListener('click', () => {
+    const workMin = parseInt(workDurationInp.value, 10);
+    const breakMin = parseInt(breakDurationInp.value, 10);
+
+    if (isNaN(workMin) || workMin < 1 || workMin > 120 ||
+        isNaN(breakMin) || breakMin < 1 || breakMin > 60) {
+      return;
+    }
+
+    settings.workMinutes = workMin;
+    settings.breakMinutes = breakMin;
+
+    // Reset timer to new work duration
+    resetTimerToWork();
+    refreshUI();
+    saveAll();
+
+    settingsModal.classList.remove('open');
+  });
+
+  // Theme toggle
+  themeToggle.addEventListener('click', () => {
+    const body = document.body;
+    const current = body.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    body.setAttribute('data-theme', next);
+    localStorage.setItem('pomodoro_theme', next);
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      startBtn.click();
+    } else if (e.code === 'KeyR') {
+      resetBtn.click();
+    }
+  });
+
+  // ── Init ───────────────────────────────────
+  function init() {
+    loadAll();
+
+    // Apply theme
+    const savedTheme = localStorage.getItem('pomodoro_theme') || 'light';
+    document.body.setAttribute('data-theme', savedTheme);
+
+    // Set initial timer
+    state.remainingSeconds = settings.workMinutes * 60;
+    state.totalSeconds = settings.workMinutes * 60;
+
+    refreshUI();
+
+    // Request notification permission on first interaction
+    document.addEventListener('click', function requestNotify() {
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+    }, { once: true });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
